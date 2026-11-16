@@ -1,0 +1,89 @@
+<p align="center"><img src="docs/icon.png" width="128" alt="NetConfirm icon"></p>
+
+<h1 align="center">NetConfirm</h1>
+
+<p align="center">A tiny macOS menu bar app that checks your public IP and turns 🟢 when it's what you expect, 🔴 when it isn't.</p>
+
+<p align="center"><a href="README.zh-CN.md">中文说明</a></p>
+
+---
+
+Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right network, VPN, or proxy? NetConfirm does it for you in the background and shows the result as a colored dot in the menu bar.
+
+## Features
+
+- **Green / red at a glance**: green when every enabled check matches; red on mismatch *or* when the IP can't be fetched.
+- **IPv4, IPv6, or both**, each with its own list of expected addresses. Single IPs and CIDR ranges (`203.0.113.0/24`, `2001:db8::/32`) are supported.
+- **Configurable interval** (default 10 minutes), plus immediate checks when the network changes, after waking from sleep, or on demand (⌘R).
+- **Fallback endpoints**: `ip.sb` → `ipify` → `icanhazip`, with 3 attempts 5 seconds apart before reporting a failure.
+- **Follows system proxy settings**, so you see the same IP a browser would.
+- Notifications when the status changes, last-20 check history, click to copy IP, launch at login.
+- Native Swift/AppKit, no dependencies, ~1 MB.
+
+> The UI is currently in Chinese.
+
+## Install
+
+### Download
+
+1. Grab `NetConfirm-x.y.z.zip` from [Releases](../../releases), unzip, and move `NetConfirm.app` to `/Applications`.
+2. NetConfirm isn't notarized by Apple, so macOS blocks the first launch. Either open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/NetConfirm.app
+   ```
+
+### Build from source
+
+Requires macOS 13+ and Xcode (or the Command Line Tools).
+
+```bash
+git clone https://github.com/tianqild/netconfirm.git
+cd netconfirm
+./build.sh install
+```
+
+Apps you build yourself aren't quarantined, so there's no Gatekeeper prompt.
+
+## Usage
+
+On first launch the settings window opens. Enter your expected IP (one per line), or click **添加为预期** ("add as expected") to use the address that was just detected. The dot turns green within a couple of seconds.
+
+| Menu item | What it does |
+|---|---|
+| IPv4 / IPv6 line | Current IP and status; click to copy |
+| 立即检测 (⌘R) | Check now |
+| 最近检测记录 | Last 20 checks |
+| 设置… (⌘,) | Settings: protocol, interval, expected IPs, notifications, launch at login |
+
+## Development
+
+```bash
+swift build
+.build/debug/NetConfirm --self-test     # rule-matching tests
+.build/debug/NetConfirm --check-once    # run one check in the terminal
+swift scripts/make-icon.swift . && iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns   # regenerate icon
+```
+
+```
+Sources/NetConfirm/
+├── App/   App.swift (entry, main menu) · Notifier.swift
+├── Core/  AppModel (scheduling, history) · IPChecker (fetch IP) · RuleMatcher (IP/CIDR) · Settings · Models
+└── UI/    StatusItemController (menu bar) · SettingsView (SwiftUI)
+```
+
+### Releasing
+
+Bump `VERSION`, then push a tag. GitHub Actions builds a universal (Apple silicon + Intel) app and publishes the zip to Releases:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+## Privacy
+
+NetConfirm only sends a plain HTTPS request to the IP-lookup endpoints listed above. Settings and history are stored locally in `~/Library/Preferences/io.github.tianqild.netconfirm.plist`. There are no analytics.
+
+## License
+
+[MIT](LICENSE)

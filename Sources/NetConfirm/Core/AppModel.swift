@@ -1,0 +1,168 @@
+import AppKit
+import Combine
+import Network
+
+/// 负责调度检测、保存结果和历史记录
+@MainActor
+final class AppModel: ObservableObject {
+    @Published private(set) var history: [CheckRecord] = []
+    @Published private(set) var isChecking = false
+    @Published private(set) var nextCheck: Date?
+
+    /// 状态变化时回调（刷新菜单栏图标）
+    var onUpdate: (() -> Void)?
+
+    let settings = Settings.shared
+    private var timer: Timer?
+    private var soonTask: Task<Void, Never>?
+    private var pendingRecheck = false
+    private let pathMonitor = NWPathMonitor()
+    private var seenFirstPath = false
+    private var bag = Set<AnyCancellable>()
+    private static let historyKey = "history"
+    private static let historyLimit = 50
+
+    var latest: CheckRecord? { history.first }
+
+    var status: OverallStatus {
+        guard let l = latest else { return .unknown }
+        return l.ok ? .ok : .bad
+    }
+
+    init() {
+        if let data = UserDefaults.standard.data(forKey: Self.historyKey),
+           let h = try? JSONDecoder().decode([CheckRecord].self, from: data) {
+            history = h
+        }
+    }
+
+    func start() {
+        // 1. 网络变化（切换 Wi-Fi、插拔网线、VPN 连接/断开）
+        pathMonitor.pathUpdateHandler = { [weak self] _ in
+            Task { @MainActor in self?.pathChanged() }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "netconfirm.path"))
+
+        // 2. 睡眠唤醒
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.checkSoon(after: 5) }
+        }
+
+        // 3. 设置变化
+        settings.$intervalMinutes
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.scheduleTimer() }
+            .store(in: &bag)
+
+        Publishers.Merge3(
+            settings.$mode.dropFirst().map { _ in () },
+            settings.$expectedV4.dropFirst().map { _ in () },
+            settings.$expectedV6.dropFirst().map { _ in () }
+        )
+        .debounce(for: .seconds(1.2), scheduler: DispatchQueue.main)
+        .sink { [weak self] in self?.checkNow() }
+        .store(in: &bag)
+
+        checkNow()
+    }
+
+    private func pathChanged() {
+        // 启动时的首次回调忽略，避免和启动检测重复
+        guard seenFirstPath else { seenFirstPath = true; return }
+        checkSoon(after: 3)
+    }
+
+    /// 延迟检测，短时间内多次触发会合并为一次
+    func checkSoon(after seconds: Double) {
+        soonTask?.cancel()
+        soonTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            guard !Task.isCancelled else { return }
+            self?.checkNow()
+        }
+    }
+
+    func checkNow() {
+        Task { await runCheck() }
+    }
+
+    private func runCheck() async {
+        if isChecking { pendingRecheck = true; return }
+        isChecking = true
+        timer?.invalidate()
+        nextCheck = nil
+        onUpdate?()
+
+        let jobs = settings.mode.families.map { f in
+            (f, RuleMatcher.parse(settings.expected(for: f), family: f).rules)
+        }
+        var results: [FamilyResult] = []
+        await withTaskGroup(of: FamilyResult.self) { group in
+            for (f, rules) in jobs {
+                group.addTask { await AppModel.checkFamily(f, rules: rules) }
+            }
+            for await r in group { results.append(r) }
+        }
+        results.sort { $0.family.rawValue < $1.family.rawValue }
+
+        let previous = status
+        let record = CheckRecord(date: Date(), results: results)
+        history.insert(record, at: 0)
+        if history.count > Self.historyLimit { history.removeLast(history.count - Self.historyLimit) }
+        if let data = try? JSONEncoder().encode(history) {
+            UserDefaults.standard.set(data, forKey: Self.historyKey)
+        }
+        isChecking = false
+
+        let current = status
+        if settings.notifyOnChange, current != previous, !(previous == .unknown && current == .ok) {
+            Notifier.post(record: record)
+        }
+
+        scheduleTimer()
+        onUpdate?()
+
+        if pendingRecheck {
+            pendingRecheck = false
+            checkSoon(after: 1)
+        }
+    }
+
+    /// 单个协议检测：取 IP 失败时间隔 5 秒重试，共 3 次
+    nonisolated static func checkFamily(_ f: IPFamily, rules: [IPRule]) async -> FamilyResult {
+        var lastError = ""
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(nanoseconds: 5_000_000_000) }
+            do {
+                let r = try await IPChecker.fetch(f)
+                if rules.isEmpty {
+                    return FamilyResult(family: f, ip: r.ip, source: r.source, error: nil,
+                                        matched: false, notConfigured: true)
+                }
+                return FamilyResult(family: f, ip: r.ip, source: r.source, error: nil,
+                                    matched: RuleMatcher.matches(ip: r.ip, rules: rules))
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
+        return FamilyResult(family: f, ip: nil, source: nil, error: lastError, matched: false)
+    }
+
+    private func scheduleTimer() {
+        guard !isChecking else { return }
+        timer?.invalidate()
+        let interval = TimeInterval(settings.intervalMinutes * 60)
+        nextCheck = Date().addingTimeInterval(interval)
+        let t = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.checkNow() }
+        }
+        t.tolerance = min(30, interval * 0.1)
+        RunLoop.main.add(t, forMode: .common) // 菜单展开时也照常触发
+        timer = t
+        onUpdate?()
+    }
+}
