@@ -38,20 +38,29 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     // MARK: - 图标
 
-    private static func color(for status: OverallStatus) -> NSColor {
+    static func color(for status: OverallStatus) -> NSColor {
         switch status {
         case .ok: return .systemGreen
         case .bad: return .systemRed
-        case .unknown: return .systemGray
+        case .unreachable, .unknown: return .systemGray
         }
     }
 
-    /// 彩色圆点（非模板图，否则系统会强制渲染成单色）
-    static func dot(_ color: NSColor, diameter: CGFloat = 11, canvas: CGFloat = 18, dimmed: Bool = false) -> NSImage {
+    /// 状态圆点（非模板图，否则系统会强制渲染成单色）。hollow 为空心圆环，表示尚未检测
+    static func dot(_ color: NSColor, diameter: CGFloat = 11, canvas: CGFloat = 18,
+                    dimmed: Bool = false, hollow: Bool = false) -> NSImage {
         let img = NSImage(size: NSSize(width: canvas, height: canvas), flipped: false) { rect in
             let r = NSRect(x: (rect.width - diameter) / 2, y: (rect.height - diameter) / 2,
                            width: diameter, height: diameter)
-            color.withAlphaComponent(dimmed ? 0.4 : 1).setFill()
+            let alpha: CGFloat = dimmed ? 0.4 : 1
+            if hollow {
+                color.withAlphaComponent(alpha).setStroke()
+                let ring = NSBezierPath(ovalIn: r.insetBy(dx: 1, dy: 1))
+                ring.lineWidth = 2
+                ring.stroke()
+                return true
+            }
+            color.withAlphaComponent(alpha).setFill()
             NSBezierPath(ovalIn: r).fill()
             NSColor.black.withAlphaComponent(0.18).setStroke()
             let border = NSBezierPath(ovalIn: r.insetBy(dx: 0.5, dy: 0.5))
@@ -65,8 +74,10 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     func refreshIcon() {
         guard let button = item.button else { return }
-        button.image = Self.dot(Self.color(for: model.status), dimmed: model.isChecking)
+        let status = model.status
+        button.image = Self.dot(Self.color(for: status), dimmed: model.isChecking, hollow: status == .unknown)
         var tip = "NetConfirm"
+        if status == .unreachable { tip += "\n网络不通：无法访问 IP 检测站点" }
         if let l = model.latest {
             tip += "\n" + l.results.map { "\($0.family.label)：\($0.ip ?? "—") \($0.statusText)" }.joined(separator: "\n")
         }
@@ -80,8 +91,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
 
         if let rec = model.latest {
+            if rec.status == .unreachable {
+                menu.addItem(info("⚠︎ 网络不通，1 分钟内自动重试"))
+            }
             for r in rec.results {
-                let color: NSColor = r.matched ? .systemGreen : .systemRed
+                let color = Self.color(for: r.status)
                 let title = "\(r.family.label)   \(r.ip ?? "—")   \(r.statusText)"
                 let mi = NSMenuItem(title: title, action: r.ip == nil ? nil : #selector(copyIP(_:)), keyEquivalent: "")
                 mi.target = self
@@ -150,12 +164,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         }
         for rec in records {
             let parts = rec.results.map { r -> String in
-                let mark = r.matched ? "✓" : "✗"
-                return "\(r.family.label) \(r.ip ?? "失败") \(mark)"
+                switch r.status {
+                case .unreachable: return "\(r.family.label) 网络不通"
+                default: return "\(r.family.label) \(r.ip ?? "—") \(r.matched ? "✓" : "✗")"
+                }
             }
             let mi = NSMenuItem(title: "\(Self.historyFormatter.string(from: rec.date))   " + parts.joined(separator: "   "),
                                 action: nil, keyEquivalent: "")
-            mi.image = Self.dot(rec.ok ? .systemGreen : .systemRed, diameter: 8, canvas: 12)
+            mi.image = Self.dot(Self.color(for: rec.status), diameter: 8, canvas: 12)
             mi.isEnabled = true
             mi.toolTip = rec.results.compactMap(\.error).joined(separator: "\n").nilIfEmpty
             sub.addItem(mi)

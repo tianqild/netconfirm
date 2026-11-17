@@ -25,8 +25,7 @@ final class AppModel: ObservableObject {
     var latest: CheckRecord? { history.first }
 
     var status: OverallStatus {
-        guard let l = latest else { return .unknown }
-        return l.ok ? .ok : .bad
+        latest?.status ?? .unknown
     }
 
     init() {
@@ -119,7 +118,10 @@ final class AppModel: ObservableObject {
         isChecking = false
 
         let current = status
-        if settings.notifyOnChange, current != previous, !(previous == .unknown && current == .ok) {
+        // 只在“变红”和“从红恢复为绿”时通知；网络不通（灰）常见于睡眠唤醒、切换网络，不打扰
+        let becameBad = current == .bad && previous != .bad
+        let recovered = current == .ok && previous == .bad
+        if settings.notifyOnChange, becameBad || recovered {
             Notifier.post(record: record)
         }
 
@@ -155,7 +157,9 @@ final class AppModel: ObservableObject {
     private func scheduleTimer() {
         guard !isChecking else { return }
         timer?.invalidate()
-        let interval = TimeInterval(settings.intervalMinutes * 60)
+        var interval = TimeInterval(settings.intervalMinutes * 60)
+        // 网络不通时最多 1 分钟后再试，恢复后尽快变回绿/红
+        if status == .unreachable { interval = min(interval, 60) }
         nextCheck = Date().addingTimeInterval(interval)
         let t = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.checkNow() }

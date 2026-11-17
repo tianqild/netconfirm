@@ -12,12 +12,13 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 
 ## Features
 
-- **Green / red at a glance**: green when every enabled check matches; red on mismatch *or* when the IP can't be fetched.
+- **Status at a glance**: 🟢 every enabled check matches · 🔴 the IP doesn't match · gray when the lookup sites can't be reached (network down). While unreachable it retries every minute.
 - **IPv4, IPv6, or both**, each with its own list of expected addresses. Single IPs and CIDR ranges (`203.0.113.0/24`, `2001:db8::/32`) are supported.
 - **Configurable interval** (default 10 minutes), plus immediate checks when the network changes, after waking from sleep, or on demand (⌘R).
-- **Fallback endpoints**: `ip.sb` → `ipify` → `icanhazip`, with 3 attempts 5 seconds apart before reporting a failure.
+- **Fallback endpoints**: `ip.sb` → `ipify` → `icanhazip`, with 3 attempts 5 seconds apart before showing gray.
+- **Quiet notifications**: only when the status turns red, or recovers from red to green.
 - **Follows system proxy settings**, so you see the same IP a browser would.
-- Notifications when the status changes, last-20 check history, click to copy IP, launch at login.
+- Last-20 check history, click to copy IP, launch at login.
 - Native Swift/AppKit, no dependencies, ~1 MB.
 
 > The UI is currently in Chinese.

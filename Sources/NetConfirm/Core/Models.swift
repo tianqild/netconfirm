@@ -37,7 +37,7 @@ struct FamilyResult: Codable, Equatable {
     var notConfigured: Bool = false
 
     var statusText: String {
-        if error != nil { return "检测失败" }
+        if error != nil { return "无法访问检测站点" }
         if notConfigured { return "未设置预期 IP" }
         return matched ? "符合预期" : "不符合预期"
     }
@@ -49,10 +49,58 @@ struct CheckRecord: Codable, Identifiable {
     var date: Date
     var results: [FamilyResult]
 
-    /// 所有启用的协议都符合预期才算通过；检测失败也视为不通过（红色）
-    var ok: Bool { !results.isEmpty && results.allSatisfy(\.matched) }
+    /// 优先级：拿到 IP 但不符合（红）> 网络不通（灰）> 全部符合（绿）
+    var status: OverallStatus {
+        if results.isEmpty { return .unknown }
+        if results.contains(where: { $0.error == nil && !$0.matched }) { return .bad }
+        if results.contains(where: { $0.error != nil }) { return .unreachable }
+        return .ok
+    }
 }
 
 enum OverallStatus: Equatable {
-    case unknown, ok, bad
+    /// 尚未检测
+    case unknown
+    /// 全部符合预期（绿）
+    case ok
+    /// 拿到了 IP 但不符合预期 / 未设置预期（红）
+    case bad
+    /// 访问不到 IP 检测站点，网络不通（灰）
+    case unreachable
+}
+
+extension CheckRecord {
+    /// 状态优先级自检，用 `NetConfirm --self-test` 运行
+    static func selfTest() -> Bool {
+        func r(_ f: IPFamily, _ kind: String) -> FamilyResult {
+            switch kind {
+            case "ok": return FamilyResult(family: f, ip: "1.2.3.4", source: "t", error: nil, matched: true)
+            case "bad": return FamilyResult(family: f, ip: "1.2.3.4", source: "t", error: nil, matched: false)
+            default: return FamilyResult(family: f, ip: nil, source: nil, error: "timeout", matched: false)
+            }
+        }
+        let cases: [([FamilyResult], OverallStatus)] = [
+            ([], .unknown),
+            ([r(.v4, "ok")], .ok),
+            ([r(.v4, "bad")], .bad),
+            ([r(.v4, "down")], .unreachable),
+            ([r(.v4, "ok"), r(.v6, "ok")], .ok),
+            ([r(.v4, "ok"), r(.v6, "down")], .unreachable),
+            ([r(.v4, "bad"), r(.v6, "down")], .bad),
+            ([r(.v4, "down"), r(.v6, "down")], .unreachable),
+        ]
+        var ok = true
+        for (i, c) in cases.enumerated() where CheckRecord(date: Date(), results: c.0).status != c.1 {
+            print("状态自检失败：case \(i)")
+            ok = false
+        }
+        return ok
+    }
+}
+
+extension FamilyResult {
+    var status: OverallStatus {
+        if error != nil { return .unreachable }
+        return matched ? .ok : .bad
+    }
 }

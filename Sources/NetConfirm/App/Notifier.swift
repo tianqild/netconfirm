@@ -20,11 +20,12 @@ enum Notifier {
     static func post(record: CheckRecord) {
         guard available else { return }
         let content = UNMutableNotificationContent()
-        content.title = record.ok ? "✅ 网络 IP 已恢复正常" : "⚠️ 网络 IP 不符合预期"
+        let ok = record.status == .ok
+        content.title = ok ? "✅ 网络 IP 已恢复正常" : "⚠️ 网络 IP 不符合预期"
         content.body = record.results.map { r in
             "\(r.family.label)：\(r.ip ?? "—") \(r.statusText)"
         }.joined(separator: "\n")
-        content.sound = record.ok ? nil : .default
+        content.sound = ok ? nil : .default
         let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
     }

@@ -54,7 +54,7 @@ enum NetConfirmMain {
         let args = CommandLine.arguments
 
         if args.contains("--self-test") {
-            let ok = RuleMatcher.selfTest()
+            let ok = RuleMatcher.selfTest() && CheckRecord.selfTest()
             print(ok ? "自检通过" : "自检失败")
             exit(ok ? 0 : 1)
         }
