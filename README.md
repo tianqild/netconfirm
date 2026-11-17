@@ -15,7 +15,8 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 - **Status at a glance**: 🟢 every enabled check matches · 🔴 the IP doesn't match · gray when the lookup sites can't be reached (network down). While unreachable it retries every minute.
 - **IPv4, IPv6, or both**, each with its own list of expected addresses. Single IPs and CIDR ranges (`203.0.113.0/24`, `2001:db8::/32`) are supported.
 - **Configurable interval** (default 10 minutes), plus immediate checks when the network changes, after waking from sleep, or on demand (⌘R).
-- **Fallback endpoints**: `ip.sb` → `ipify` → `icanhazip`, with 3 attempts 5 seconds apart before showing gray.
+- **Choose your lookup site**: ip.sb (default), ipify, icanhazip, Cloudflare, ipinfo, ident.me, or DNSPod (mainland China), picked separately for IPv4 and IPv6. "Test all sites" in Settings shows the IP each site sees. 3 attempts 5 seconds apart before showing gray; optional fallback to other sites.
+- **Split-tunnel friendly**: with rule-based proxies, different sites can see different exit IPs, so by default only your chosen site is used and fallback is off to avoid false reds.
 - **Quiet notifications**: only when the status turns red, or recovers from red to green.
 - **Follows system proxy settings**, so you see the same IP a browser would.
 - Last-20 check history, click to copy IP, launch at login.
@@ -55,7 +56,7 @@ On first launch the settings window opens. Enter your expected IP (one per line)
 | IPv4 / IPv6 line | Current IP and status; click to copy |
 | 立即检测 (⌘R) | Check now |
 | 最近检测记录 | Last 20 checks |
-| 设置… (⌘,) | Settings: protocol, interval, expected IPs, notifications, launch at login |
+| 设置… (⌘,) | Settings: protocol, interval, lookup site, expected IPs, notifications, launch at login |
 
 ## Development
 
@@ -63,13 +64,14 @@ On first launch the settings window opens. Enter your expected IP (one per line)
 swift build
 .build/debug/NetConfirm --self-test     # rule-matching tests
 .build/debug/NetConfirm --check-once    # run one check in the terminal
+.build/debug/NetConfirm --test-sites    # probe every lookup site
 swift scripts/make-icon.swift . && iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns   # regenerate icon
 ```
 
 ```
 Sources/NetConfirm/
 ├── App/   App.swift (entry, main menu) · Notifier.swift
-├── Core/  AppModel (scheduling, history) · IPChecker (fetch IP) · RuleMatcher (IP/CIDR) · Settings · Models
+├── Core/  AppModel (scheduling, history) · IPProvider (lookup sites) · IPChecker (fetch IP) · RuleMatcher (IP/CIDR) · Settings · Models
 └── UI/    StatusItemController (menu bar) · SettingsView (SwiftUI)
 ```
 
@@ -85,7 +87,7 @@ git tag v1.0.0 && git push origin v1.0.0
 
 ## Privacy
 
-NetConfirm only sends a plain HTTPS request to the IP-lookup endpoints listed above. Settings and history are stored locally in `~/Library/Preferences/io.github.tianqild.netconfirm.plist`. There are no analytics.
+NetConfirm only sends a plain HTTPS request to the lookup site you chose (other sites are contacted only if you enable fallback or click "Test all sites"). Settings and history are stored locally in `~/Library/Preferences/io.github.tianqild.netconfirm.plist`. There are no analytics.
 
 ## License
 

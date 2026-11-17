@@ -57,10 +57,13 @@ final class AppModel: ObservableObject {
             .sink { [weak self] _ in self?.scheduleTimer() }
             .store(in: &bag)
 
-        Publishers.Merge3(
-            settings.$mode.dropFirst().map { _ in () },
-            settings.$expectedV4.dropFirst().map { _ in () },
-            settings.$expectedV6.dropFirst().map { _ in () }
+        Publishers.MergeMany(
+            settings.$mode.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            settings.$expectedV4.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            settings.$expectedV6.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            settings.$providerV4.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            settings.$providerV6.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+            settings.$useFallback.dropFirst().map { _ in () }.eraseToAnyPublisher()
         )
         .debounce(for: .seconds(1.2), scheduler: DispatchQueue.main)
         .sink { [weak self] in self?.checkNow() }
@@ -97,12 +100,12 @@ final class AppModel: ObservableObject {
         onUpdate?()
 
         let jobs = settings.mode.families.map { f in
-            (f, RuleMatcher.parse(settings.expected(for: f), family: f).rules)
+            (f, RuleMatcher.parse(settings.expected(for: f), family: f).rules, settings.providerChain(for: f))
         }
         var results: [FamilyResult] = []
         await withTaskGroup(of: FamilyResult.self) { group in
-            for (f, rules) in jobs {
-                group.addTask { await AppModel.checkFamily(f, rules: rules) }
+            for (f, rules, providers) in jobs {
+                group.addTask { await AppModel.checkFamily(f, rules: rules, providers: providers) }
             }
             for await r in group { results.append(r) }
         }
@@ -135,12 +138,12 @@ final class AppModel: ObservableObject {
     }
 
     /// 单个协议检测：取 IP 失败时间隔 5 秒重试，共 3 次
-    nonisolated static func checkFamily(_ f: IPFamily, rules: [IPRule]) async -> FamilyResult {
+    nonisolated static func checkFamily(_ f: IPFamily, rules: [IPRule], providers: [IPProvider]) async -> FamilyResult {
         var lastError = ""
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(nanoseconds: 5_000_000_000) }
             do {
-                let r = try await IPChecker.fetch(f)
+                let r = try await IPChecker.fetch(f, providers: providers)
                 if rules.isEmpty {
                     return FamilyResult(family: f, ip: r.ip, source: r.source, error: nil,
                                         matched: false, notConfigured: true)

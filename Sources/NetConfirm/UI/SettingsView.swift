@@ -7,6 +7,8 @@ struct SettingsView: View {
     @ObservedObject var model: AppModel
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
+    @State private var siteTest: [SiteTester.Line] = []
+    @State private var testingSites = false
 
     var body: some View {
         Form {
@@ -26,6 +28,25 @@ struct SettingsView: View {
                         .labelsHidden()
                     Text("分钟")
                 }
+            }
+
+            Section {
+                ForEach(settings.mode.families, id: \.self) { f in
+                    Picker("\(f.label) 查询站点", selection: Binding(
+                        get: { settings.providerID(for: f) },
+                        set: { settings.setProviderID($0, for: f) }
+                    )) {
+                        ForEach(IPProvider.all.filter { $0.supports(f) }) { Text($0.label).tag($0.id) }
+                    }
+                }
+                Toggle("所选站点访问失败时，自动改用其他站点", isOn: $settings.useFallback)
+                siteTestView
+            } header: {
+                Text("查询站点")
+            } footer: {
+                Text("使用代理分流（规则模式）时，不同站点可能走不同线路、看到不同的出口 IP。请选择和你平时确认用的网站一致的站点；也因此“自动改用其他站点”默认关闭，避免换站后误报。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section {
@@ -54,7 +75,47 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 500, height: 560)
+        .frame(width: 520, height: 640)
+    }
+
+    @ViewBuilder
+    private var siteTestView: some View {
+        HStack {
+            Button(testingSites ? "测试中…" : "测试全部站点") {
+                testingSites = true
+                Task {
+                    siteTest = await SiteTester.run(families: settings.mode.families)
+                    testingSites = false
+                }
+            }
+            .disabled(testingSites)
+            if testingSites { ProgressView().controlSize(.small) }
+            Spacer()
+        }
+        if !siteTest.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(siteTest) { line in
+                    HStack(spacing: 6) {
+                        Text("\(line.family.label) · \(line.provider.name)")
+                            .frame(width: 170, alignment: .leading)
+                        if let ip = line.ip {
+                            let rules = RuleMatcher.parse(settings.expected(for: line.family), family: line.family).rules
+                            Text(ip)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(rules.isEmpty ? Color.primary
+                                                 : RuleMatcher.matches(ip: ip, rules: rules) ? .green : .red)
+                                .textSelection(.enabled)
+                        } else {
+                            Text("访问失败").foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text(String(format: "%.1fs", line.seconds)).foregroundStyle(.secondary)
+                    }
+                    .font(.caption)
+                    .help(line.error ?? "")
+                }
+            }
+        }
     }
 
     @ViewBuilder

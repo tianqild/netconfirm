@@ -54,7 +54,7 @@ enum NetConfirmMain {
         let args = CommandLine.arguments
 
         if args.contains("--self-test") {
-            let ok = RuleMatcher.selfTest() && CheckRecord.selfTest()
+            let ok = RuleMatcher.selfTest() && CheckRecord.selfTest() && IPProvider.selfTest()
             print(ok ? "自检通过" : "自检失败")
             exit(ok ? 0 : 1)
         }
@@ -64,8 +64,19 @@ enum NetConfirmMain {
             Task { @MainActor in
                 for f in IPFamily.allCases {
                     let rules = RuleMatcher.parse(Settings.shared.expected(for: f), family: f).rules
-                    let r = await AppModel.checkFamily(f, rules: rules)
+                    let r = await AppModel.checkFamily(f, rules: rules, providers: Settings.shared.providerChain(for: f))
                     print("\(f.label): ip=\(r.ip ?? "-") source=\(r.source ?? "-") status=\(r.statusText)\(r.error.map { " error=\($0)" } ?? "")")
+                }
+                exit(0)
+            }
+            RunLoop.main.run()
+        }
+
+        // 逐个测试所有查询站点：NetConfirm --test-sites
+        if args.contains("--test-sites") {
+            Task { @MainActor in
+                for f in IPFamily.allCases {
+                    for line in await SiteTester.run(families: [f]) { print(line.description) }
                 }
                 exit(0)
             }

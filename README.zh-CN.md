@@ -15,7 +15,8 @@
 - **一眼看状态**：🟢 全部符合预期 · 🔴 IP 不符合预期 · 灰色表示访问不到检测站点（网络不通），期间每分钟自动重试。
 - **IPv4 / IPv6 / 两者都测**，各自设置预期 IP，支持单个 IP 和网段（如 `203.0.113.0/24`、`2001:db8::/32`）。
 - **检测间隔可设**（默认 10 分钟），另外在网络切换、睡眠唤醒后和手动 ⌘R 时立即检测。
-- **多站点回退**：`ip.sb` → `ipify` → `icanhazip`，失败间隔 5 秒重试共 3 次，仍失败才变灰。
+- **可选查询站点**：ip.sb（默认）、ipify、icanhazip、Cloudflare、ipinfo、ident.me、DNSPod（国内），IPv4 / IPv6 可分别选择；设置里可一键“测试全部站点”，查看每个站点看到的 IP。失败间隔 5 秒重试共 3 次，仍失败才变灰；也可开启“失败时自动改用其他站点”。
+- **适配代理分流**：规则模式下不同站点可能走不同线路、看到不同 IP，所以默认只用你选的站点，不会因自动换站误报。
 - **走系统代理设置**，与浏览器访问 ip.sb 看到的结果一致。
 - **通知不打扰**：只在变红、以及从红恢复为绿时通知。
 - 最近 20 条记录、点击复制 IP、开机自启。
@@ -55,7 +56,7 @@ cd netconfirm
 | IPv4 / IPv6 行 | 当前 IP 与状态，点击复制 |
 | 立即检测（⌘R） | 马上检测一次 |
 | 最近检测记录 | 最近 20 次结果 |
-| 设置…（⌘,） | 检测协议、间隔、预期 IP、通知、开机自启 |
+| 设置…（⌘,） | 检测协议、间隔、查询站点、预期 IP、通知、开机自启 |
 
 ## 开发
 
@@ -63,6 +64,7 @@ cd netconfirm
 swift build
 .build/debug/NetConfirm --self-test     # 规则匹配自检
 .build/debug/NetConfirm --check-once    # 命令行跑一次检测
+.build/debug/NetConfirm --test-sites    # 测试所有查询站点
 swift scripts/make-icon.swift . && iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns   # 重新生成图标
 ```
 
@@ -76,7 +78,7 @@ git tag v1.0.0 && git push origin v1.0.0
 
 ## 隐私
 
-NetConfirm 只会向上面列出的 IP 查询站点发送普通 HTTPS 请求。设置和检测记录保存在本机 `~/Library/Preferences/io.github.tianqild.netconfirm.plist`，没有任何统计上报。
+NetConfirm 只会向你选择的 IP 查询站点发送普通 HTTPS 请求（开启自动改用其他站点、或点击测试全部站点时，才会访问其他站点）。设置和检测记录保存在本机 `~/Library/Preferences/io.github.tianqild.netconfirm.plist`，没有任何统计上报。
 
 ## 许可证
 
