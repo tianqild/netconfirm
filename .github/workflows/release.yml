@@ -18,9 +18,8 @@ jobs:
       - name: Self-test
         run: swift build && .build/debug/NetConfirm --self-test
 
-      - name: Build universal app
+      - name: Build universal app, DMG and zip
         env:
-          ARCHS: "arm64 x86_64"
           BUILD_NUMBER: ${{ github.run_number }}
         run: VERSION="${GITHUB_REF_NAME#v}" ./build.sh release
 
@@ -28,6 +27,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/NetConfirm-*.zip \
+          gh release create "$GITHUB_REF_NAME" build/NetConfirm-*.dmg build/NetConfirm-*.zip \
             --title "NetConfirm $GITHUB_REF_NAME" \
             --notes-file .github/release-notes.md

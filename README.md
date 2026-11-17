@@ -26,7 +26,7 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 
 ### Download
 
-1. Grab `NetConfirm-x.y.z.zip` from [Releases](../../releases), unzip, and move `NetConfirm.app` to `/Applications`.
+1. Grab `NetConfirm-x.y.z.dmg` from [Releases](../../releases), open it, and drag `NetConfirm` onto `Applications`.
 2. NetConfirm isn't notarized by Apple, so macOS blocks the first launch. Either open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
 
    ```bash
@@ -74,7 +74,9 @@ Sources/NetConfirm/
 
 ### Releasing
 
-Bump `VERSION`, then push a tag. GitHub Actions builds a universal (Apple silicon + Intel) app and publishes the zip to Releases:
+`./build.sh release` builds a universal (Apple silicon + Intel) `build/NetConfirm-x.y.z.dmg` and `.zip` locally.
+
+To publish, bump `VERSION`, then push a tag. GitHub Actions builds the same DMG and zip and attaches them to a Release:
 
 ```bash
 git tag v1.0.0 && git push origin v1.0.0

@@ -24,7 +24,9 @@
 
 ### 直接下载
 
-1. 在 [Releases](../../releases) 下载 `NetConfirm-x.y.z.zip`，解压后把 `NetConfirm.app` 拖到“应用程序”。
+1. 在 [Releases](../../releases) 下载 `NetConfirm-x.y.z.dmg`，打开后把 `NetConfirm` 拖到 `Applications`（应用程序）。
+
+   也可以自己打包安装文件：`./build.sh release`，生成 `build/NetConfirm-x.y.z.dmg`。
 2. 本应用未经苹果公证，首次打开会被拦截。打开 **系统设置 → 隐私与安全性** 点击 **仍要打开**，或在终端执行：
 
    ```bash

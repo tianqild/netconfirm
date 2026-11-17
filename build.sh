@@ -2,7 +2,7 @@
 # 构建 NetConfirm.app
 #   ./build.sh           构建到 build/NetConfirm.app
 #   ./build.sh install   构建并安装到 /Applications 后启动
-#   ./build.sh release   构建并打包 build/NetConfirm-<版本>.zip（用于 GitHub Releases）
+#   ./build.sh release   构建通用版并打包 build/NetConfirm-<版本>.dmg 和 .zip（用于分发）
 #
 # 可选环境变量：
 #   VERSION="1.2.0"            覆盖 VERSION 文件里的版本号
@@ -15,6 +15,8 @@ BUNDLE_ID="io.github.tianqild.netconfirm"
 VERSION="${VERSION:-$(tr -d '[:space:]' < VERSION)}"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 
+# 发布包默认同时支持 Apple 芯片和 Intel
+if [[ "${1:-}" == "release" ]]; then ARCHS="${ARCHS:-arm64 x86_64}"; fi
 ARCH_FLAGS=()
 for a in ${ARCHS:-}; do ARCH_FLAGS+=(--arch "$a"); done
 swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
@@ -67,5 +69,18 @@ release)
     rm -f "$ZIP"
     ditto -c -k --keepParent "$APP" "$ZIP"
     echo "✅ 已打包 $ZIP"
+
+    # DMG 安装包：App + 指向“应用程序”的快捷方式 + 安装说明，打开后拖进去即可
+    DMG="build/NetConfirm-${VERSION}.dmg"
+    STAGE="build/dmg"
+    rm -rf "$STAGE" "$DMG"
+    mkdir -p "$STAGE"
+    cp -R "$APP" "$STAGE/"
+    ln -s /Applications "$STAGE/Applications"
+    cp "Resources/dmg/README.txt" "$STAGE/安装说明 README.txt"
+    hdiutil create -volname "NetConfirm ${VERSION}" -srcfolder "$STAGE" \
+        -fs HFS+ -format UDZO -imagekey zlib-level=9 -ov "$DMG" >/dev/null
+    rm -rf "$STAGE"
+    echo "✅ 已打包 $DMG"
     ;;
 esac
