@@ -78,7 +78,7 @@ codesign --verify --strict "$APP"
 # 复制一份到 build/ 方便查看（不带扩展属性）
 copy_app() { rm -rf "$2"; ditto --noextattr --norsrc "$1" "$2"; }
 copy_app "$APP" build/NetConfirm.app
-echo "✅ 已生成 build/NetConfirm.app（版本 $VERSION）"
+echo "✅ 已生成 build/NetConfirm.app（版本 ${VERSION}）"
 
 can_notarize() {
     [[ "$SIGN_IDENTITY" != "-" ]] &&
@@ -88,7 +88,7 @@ can_notarize() {
 # 提交公证并等待结果；失败时打印日志
 notarize() {
     local file="$1" out id
-    echo "⏳ 提交苹果公证：$file（通常 1–5 分钟）"
+    echo "⏳ 提交苹果公证：${file}（通常 1–5 分钟）"
     out="$(xcrun notarytool submit "$file" --keychain-profile "$NOTARY_PROFILE" --wait 2>&1)" || true
     echo "$out" | grep -E "id:|status:" | tail -2
     if ! echo "$out" | grep -q "status: Accepted"; then
@@ -114,7 +114,7 @@ release)
     if can_notarize; then
         NOTARIZE=true
     elif [[ "$SIGN_IDENTITY" != "-" ]]; then
-        echo "⚠️  未找到公证凭据 $NOTARY_PROFILE，跳过公证（其他 Mac 打开仍会被拦截）"
+        echo "⚠️  未找到公证凭据 ${NOTARY_PROFILE}，跳过公证（其他 Mac 打开仍会被拦截）"
     fi
 
     ZIP="$WORK/NetConfirm-${VERSION}.zip"
