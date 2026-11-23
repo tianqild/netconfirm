@@ -26,14 +26,7 @@
 
 ### 直接下载
 
-1. 在 [Releases](../../releases) 下载 `NetConfirm-x.y.z.dmg`，打开后把 `NetConfirm` 拖到 `Applications`（应用程序）。
-
-   也可以自己打包安装文件：`./build.sh release`，生成 `build/NetConfirm-x.y.z.dmg`。
-2. 本应用未经苹果公证，首次打开会被拦截。打开 **系统设置 → 隐私与安全性** 点击 **仍要打开**，或在终端执行：
-
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/NetConfirm.app
-   ```
+在 [Releases](../../releases) 下载 `NetConfirm-x.y.z.dmg`，打开后把 `NetConfirm` 拖到 `Applications`（应用程序）。应用已签名并通过苹果公证，可以直接打开。
 
 ### 从源码构建
 
@@ -45,7 +38,7 @@ cd netconfirm
 ./build.sh install
 ```
 
-自己编译的 App 不带隔离标记，打开时不会被拦截。
+自己编译的 App 使用本机签名，只在你自己的电脑上运行没有问题。
 
 ## 使用
 
@@ -70,11 +63,15 @@ swift scripts/make-icon.swift . && iconutil -c icns build/AppIcon.iconset -o Res
 
 ### 发布新版本
 
-修改 `VERSION`，然后推送标签。GitHub Actions 会构建通用版（Apple 芯片 + Intel）并把 zip 发布到 Releases：
+修改 `VERSION`，然后在本机打包。脚本会用钥匙串里的 Developer ID 证书签名、提交苹果公证并装订票据，生成 `build/NetConfirm-x.y.z.dmg` 和 `.zip`：
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+./build.sh release
+git tag v1.2.0 && git push origin v1.2.0
+gh release create v1.2.0 build/NetConfirm-1.2.0.dmg build/NetConfirm-1.2.0.zip --title "NetConfirm v1.2.0" --notes-file .github/release-notes.md
 ```
+
+签名需要 Developer ID Application 证书，公证需要 `xcrun notarytool store-credentials` 保存的凭据（默认名 `netconfirm-notary`）。没有证书时脚本会退回本机签名，这样打出的包在别的 Mac 上会被拦截。GitHub Actions 只负责在每次推送时编译和自检，不发布安装包。
 
 ## 隐私
 

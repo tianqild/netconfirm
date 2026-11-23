@@ -1,0 +1,23 @@
+# 每次推送和 PR 时编译、自检，并试打一次安装包（CI 上没有证书，打出的是未签名版本，不发布）。
+# 正式发布在本机进行：./build.sh release 会签名并公证，见 README 的“发布新版本”。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Self-test
+        run: swift build && .build/debug/NetConfirm --self-test
+
+      - name: Package (unsigned)
+        run: ./build.sh release

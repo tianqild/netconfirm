@@ -28,12 +28,7 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 
 ### Download
 
-1. Grab `NetConfirm-x.y.z.dmg` from [Releases](../../releases), open it, and drag `NetConfirm` onto `Applications`.
-2. NetConfirm isn't notarized by Apple, so macOS blocks the first launch. Either open **System Settings → Privacy & Security** and click **Open Anyway**, or run:
-
-   ```bash
-   xattr -dr com.apple.quarantine /Applications/NetConfirm.app
-   ```
+Grab `NetConfirm-x.y.z.dmg` from [Releases](../../releases), open it, and drag `NetConfirm` onto `Applications`. The app is signed with Developer ID and notarized by Apple, so it opens normally.
 
 ### Build from source
 
@@ -45,7 +40,7 @@ cd netconfirm
 ./build.sh install
 ```
 
-Apps you build yourself aren't quarantined, so there's no Gatekeeper prompt.
+Apps you build yourself are signed locally and run fine on your own Mac.
 
 ## Usage
 
@@ -77,13 +72,15 @@ Sources/NetConfirm/
 
 ### Releasing
 
-`./build.sh release` builds a universal (Apple silicon + Intel) `build/NetConfirm-x.y.z.dmg` and `.zip` locally.
-
-To publish, bump `VERSION`, then push a tag. GitHub Actions builds the same DMG and zip and attaches them to a Release:
+Bump `VERSION`, then build on a Mac that has the Developer ID certificate. The script signs the app, submits it for notarization, staples the ticket, and writes `build/NetConfirm-x.y.z.dmg` and `.zip`:
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+./build.sh release
+git tag v1.2.0 && git push origin v1.2.0
+gh release create v1.2.0 build/NetConfirm-1.2.0.dmg build/NetConfirm-1.2.0.zip --title "NetConfirm v1.2.0" --notes-file .github/release-notes.md
 ```
+
+Signing needs a Developer ID Application certificate; notarization needs credentials saved with `xcrun notarytool store-credentials` (default name `netconfirm-notary`). Without a certificate the script falls back to ad-hoc signing, and the build will be blocked on other Macs. GitHub Actions only builds and self-tests on every push; it doesn't publish releases.
 
 ## Privacy
 
