@@ -11,8 +11,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Notifier.setup()
         statusController = StatusItemController(model: model) { [weak self] in self?.showSettings() }
         model.start()
+        CloudSync.shared.start()
         // 首次使用：还没设置预期 IP 时直接打开设置
         if Settings.shared.needsSetup { showSettings() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // 告诉云端这是主动退出，不按“设备离线”告警
+        CloudSync.sendQuitBlocking()
     }
 
     func showSettings() {
@@ -70,6 +76,30 @@ enum NetConfirmMain {
                 exit(0)
             }
             RunLoop.main.run()
+        }
+
+        // 命令行绑定团队（便于批量部署）：NetConfirm --pair ABCD-EF23 [--name "美国站 · 店铺 A"]
+        if let i = args.firstIndex(of: "--pair"), i + 1 < args.count {
+            let code = args[i + 1]
+            let name = args.firstIndex(of: "--name").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+                ?? Host.current().localizedName ?? "Mac"
+            Task { @MainActor in
+                await CloudSync.shared.pair(code: code, deviceName: name)
+                if let team = CloudSync.shared.teamName {
+                    print("已绑定到团队：\(team)。下次启动 NetConfirm 后开始上报。")
+                    exit(0)
+                }
+                print("绑定失败：\(CloudSync.shared.lastError ?? "未知错误")")
+                exit(1)
+            }
+            RunLoop.main.run()
+        }
+
+        // 查看云端绑定状态：NetConfirm --cloud-status
+        if args.contains("--cloud-status") {
+            let c = CloudSync.shared
+            print(c.teamName.map { "已绑定：\($0)（\(c.baseURL.absoluteString)）" } ?? "未绑定团队")
+            exit(0)
         }
 
         // 逐个测试所有查询站点：NetConfirm --test-sites

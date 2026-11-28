@@ -127,6 +127,10 @@ final class AppModel: ObservableObject {
         if settings.notifyOnChange, becameBad || recovered {
             Notifier.post(record: record)
         }
+        // 团队版：同步到云端（未绑定时什么都不做）
+        CloudSync.shared.record(record)
+        // 刚发现 IP 不符时 60 秒后复查一次：排除瞬时抖动，也让云端能在 1 分钟内确认并告警
+        if becameBad { checkSoon(after: 60) }
 
         scheduleTimer()
         onUpdate?()

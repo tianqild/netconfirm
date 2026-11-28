@@ -145,6 +145,21 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
 
+        // 团队版入口：已绑定时打开看板，未绑定时打开设置里的团队版介绍
+        let cloud = CloudSync.shared
+        if let team = cloud.teamName {
+            let mi = NSMenuItem(title: "打开团队看板（\(team)）", action: #selector(openDashboard), keyEquivalent: "")
+            mi.target = self
+            menu.addItem(mi)
+            if let err = cloud.lastError {
+                menu.addItem(info("      云端同步失败：" + truncate(err, 60)))
+            }
+        } else {
+            let mi = NSMenuItem(title: "团队版：多台设备看板与告警…", action: #selector(showSettings), keyEquivalent: "")
+            mi.target = self
+            menu.addItem(mi)
+        }
+
         let settingsItem = NSMenuItem(title: "设置…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -204,6 +219,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     }
 
     @objc private func checkNow() { model.checkNow() }
+    @objc private func openDashboard() { NSWorkspace.shared.open(CloudSync.shared.dashboardURL) }
     @objc private func showSettings() { openSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
 }

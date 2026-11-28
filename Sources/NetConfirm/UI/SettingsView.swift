@@ -5,6 +5,9 @@ import SwiftUI
 struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var model: AppModel
+    @ObservedObject var cloud = CloudSync.shared
+    @State private var pairCode = ""
+    @State private var deviceName = Host.current().localizedName ?? "Mac"
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var loginError: String?
     @State private var siteTest: [SiteTester.Line] = []
@@ -60,6 +63,16 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                teamSection
+            } header: {
+                Text("团队版（云端）")
+            } footer: {
+                Text("把多台 Mac 加入同一个团队：在网页看板集中查看状态，IP 不对、IP 冲突或设备离线时推送到企业微信、飞书、钉钉、Slack、邮件等。公测期间免费。只上传出口 IP 和检测状态。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("其他") {
                 Toggle("状态变化时发送通知", isOn: $settings.notifyOnChange)
                     .onChange(of: settings.notifyOnChange) { on in
@@ -75,7 +88,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 640)
+        .frame(width: 540, height: 720)
     }
 
     @ViewBuilder
@@ -158,6 +171,46 @@ struct SettingsView: View {
             }
         }
         .opacity(enabled ? 1 : 0.55)
+    }
+
+    @ViewBuilder
+    private var teamSection: some View {
+        if let team = cloud.teamName {
+            LabeledContent("已加入团队", value: team)
+            if let last = cloud.lastSync {
+                LabeledContent("最近同步", value: last.formatted(date: .omitted, time: .shortened))
+            }
+            if let err = cloud.lastError {
+                Text(err).font(.caption).foregroundStyle(.red)
+            }
+            HStack {
+                Button("打开团队看板") { NSWorkspace.shared.open(cloud.dashboardURL) }
+                Spacer()
+                Button("解除绑定", role: .destructive) { Task { await cloud.unpair() } }
+                    .disabled(cloud.isBusy)
+            }
+        } else {
+            TextField("配对码", text: $pairCode, prompt: Text("在看板里点“添加设备”获取，如 ABCD-EF23"))
+                .font(.system(.body, design: .monospaced))
+            TextField("设备名称", text: $deviceName, prompt: Text("看板和告警里显示的名字，如“美国站 · 店铺 A”"))
+            if let err = cloud.lastError {
+                Text(err).font(.caption).foregroundStyle(.red)
+            }
+            HStack {
+                Button(cloud.isBusy ? "绑定中…" : "绑定到团队") {
+                    Task {
+                        await cloud.pair(code: pairCode, deviceName: deviceName)
+                        if cloud.teamName != nil {
+                            pairCode = ""
+                            model.checkNow() // 绑定后立即上报一次
+                        }
+                    }
+                }
+                .disabled(cloud.isBusy || pairCode.trimmingCharacters(in: .whitespaces).count < 8)
+                Spacer()
+                Button("注册团队版 / 获取配对码") { NSWorkspace.shared.open(cloud.dashboardURL) }
+            }
+        }
     }
 
     private func setLaunchAtLogin(_ on: Bool) {
