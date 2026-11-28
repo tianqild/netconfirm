@@ -17,7 +17,8 @@ final class AppModel: ObservableObject {
     private var soonTask: Task<Void, Never>?
     private var pendingRecheck = false
     private let pathMonitor = NWPathMonitor()
-    private var seenFirstPath = false
+    private var lastPathSignature: String?
+    private var lastPathCheck = Date.distantPast
     private var bag = Set<AnyCancellable>()
     private static let historyKey = "history"
     private static let historyLimit = 50
@@ -37,8 +38,9 @@ final class AppModel: ObservableObject {
 
     func start() {
         // 1. 网络变化（切换 Wi-Fi、插拔网线、VPN 连接/断开）
-        pathMonitor.pathUpdateHandler = { [weak self] _ in
-            Task { @MainActor in self?.pathChanged() }
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let sig = AppModel.signature(of: path)
+            Task { @MainActor in self?.pathChanged(sig) }
         }
         pathMonitor.start(queue: DispatchQueue(label: "netconfirm.path"))
 
@@ -72,9 +74,21 @@ final class AppModel: ObservableObject {
         checkNow()
     }
 
-    private func pathChanged() {
-        // 启动时的首次回调忽略，避免和启动检测重复
-        guard seenFirstPath else { seenFirstPath = true; return }
+    /// 系统在网络没有实际变化时也会频繁回调（Wi-Fi 例行刷新等，实测十几秒一次），
+    /// 只有这些关键属性变了才算“网络变化”：连通状态、网卡列表（含 VPN 的虚拟网卡）、网关、协议支持
+    nonisolated static func signature(of p: NWPath) -> String {
+        let ifs = p.availableInterfaces.map { "\($0.name):\($0.type)" }.sorted().joined(separator: ",")
+        let gws = p.gateways.map { "\($0)" }.sorted().joined(separator: ",")
+        return "\(p.status)|\(ifs)|\(gws)|\(p.supportsIPv4)|\(p.supportsIPv6)|\(p.isExpensive)|\(p.isConstrained)"
+    }
+
+    private func pathChanged(_ signature: String) {
+        defer { lastPathSignature = signature }
+        // 启动时的首次回调只记录，不重复检测；网络没有实际变化的回调直接忽略
+        guard let last = lastPathSignature, last != signature else { return }
+        // 网络抖动时（如 VPN 反复重连）最多 30 秒补测一次
+        guard Date().timeIntervalSince(lastPathCheck) > 30 else { return }
+        lastPathCheck = Date()
         checkSoon(after: 3)
     }
 
