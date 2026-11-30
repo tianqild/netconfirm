@@ -31,6 +31,12 @@ struct SettingsView: View {
                         .labelsHidden()
                     Text("分钟")
                 }
+
+                Picker("网络不通时重试间隔", selection: $settings.retrySeconds) {
+                    ForEach(Settings.retryOptions, id: \.self) { sec in
+                        Text(sec < 60 ? "\(sec) 秒" : "\(sec / 60) 分钟").tag(sec)
+                    }
+                }
             }
 
             Section {

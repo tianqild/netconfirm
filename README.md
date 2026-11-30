@@ -12,7 +12,7 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 
 ## Features
 
-- **Status at a glance**: 🟢 every enabled check matches · 🔴 the IP doesn't match · gray when the lookup sites can't be reached (network down). While unreachable it retries every minute.
+- **Status at a glance**: 🟢 every enabled check matches · 🔴 the IP doesn't match · gray when the lookup sites can't be reached (network down). While gray it retries on a configurable interval (default 1 minute), and checks right away when the network comes back or the screen wakes.
 - **IPv4, IPv6, or both**, each with its own list of expected addresses. Single IPs and CIDR ranges (`203.0.113.0/24`, `2001:db8::/32`) are supported.
 - **Configurable interval** (default 10 minutes), plus immediate checks when the network changes, after waking from sleep, or on demand (⌘R).
 - **Choose your lookup site**: ip.sb (default), ipify, icanhazip, Cloudflare, ipinfo, ident.me, or DNSPod (mainland China), picked separately for IPv4 and IPv6. "Test all sites" in Settings shows the IP each site sees. 3 attempts 5 seconds apart before showing gray; optional fallback to other sites.

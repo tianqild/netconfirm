@@ -92,7 +92,8 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         if let rec = model.latest {
             if rec.status == .unreachable {
-                menu.addItem(info("⚠︎ 网络不通，1 分钟内自动重试"))
+                let r = model.settings.retrySeconds
+                menu.addItem(info("⚠︎ 网络不通，\(r < 60 ? "\(r) 秒" : "\(r / 60) 分钟")内自动重试；网络恢复时会立即重测"))
             }
             for r in rec.results {
                 let color = Self.color(for: r.status)

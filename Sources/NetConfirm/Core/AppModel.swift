@@ -18,6 +18,7 @@ final class AppModel: ObservableObject {
     private var pendingRecheck = false
     private let pathMonitor = NWPathMonitor()
     private var lastPathSignature: String?
+    private var lastPathSatisfied: Bool?
     private var lastPathCheck = Date.distantPast
     private var bag = Set<AnyCancellable>()
     private static let historyKey = "history"
@@ -40,24 +41,28 @@ final class AppModel: ObservableObject {
         // 1. 网络变化（切换 Wi-Fi、插拔网线、VPN 连接/断开）
         pathMonitor.pathUpdateHandler = { [weak self] path in
             let sig = AppModel.signature(of: path)
-            Task { @MainActor in self?.pathChanged(sig) }
+            let ok = path.status == .satisfied
+            Task { @MainActor in self?.pathChanged(sig, satisfied: ok) }
         }
         pathMonitor.start(queue: DispatchQueue(label: "netconfirm.path"))
 
-        // 2. 睡眠唤醒
-        NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.checkSoon(after: 5) }
+        // 2. 睡眠唤醒、屏幕亮起：合盖后系统会短暂“半唤醒”做后台维护（Power Nap），
+        //    从半唤醒进入正常使用时不一定有 didWake 通知，所以屏幕亮起时也检测一次
+        let ws = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.checkSoon(after: 5) }
+            }
         }
 
         // 3. 设置变化
-        settings.$intervalMinutes
-            .dropFirst()
-            .removeDuplicates()
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.scheduleTimer() }
-            .store(in: &bag)
+        Publishers.Merge(
+            settings.$intervalMinutes.dropFirst().removeDuplicates().map { _ in () },
+            settings.$retrySeconds.dropFirst().removeDuplicates().map { _ in () }
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] in self?.scheduleTimer() }
+        .store(in: &bag)
 
         Publishers.MergeMany(
             settings.$mode.dropFirst().map { _ in () }.eraseToAnyPublisher(),
@@ -82,12 +87,30 @@ final class AppModel: ObservableObject {
         return "\(p.status)|\(ifs)|\(gws)|\(p.supportsIPv4)|\(p.supportsIPv6)|\(p.isExpensive)|\(p.isConstrained)"
     }
 
-    private func pathChanged(_ signature: String) {
-        defer { lastPathSignature = signature }
-        // 启动时的首次回调只记录，不重复检测；网络没有实际变化的回调直接忽略
-        guard let last = lastPathSignature, last != signature else { return }
-        // 网络抖动时（如 VPN 反复重连）最多 30 秒补测一次
-        guard Date().timeIntervalSince(lastPathCheck) > 30 else { return }
+    private func pathChanged(_ signature: String, satisfied: Bool) {
+        let wasSatisfied = lastPathSatisfied
+        let last = lastPathSignature
+        lastPathSignature = signature
+        lastPathSatisfied = satisfied
+        // 启动时的首次回调只记录，不重复检测
+        guard let last else { return }
+
+        // 网络从断开变为连通：立即检测，不受下面的限流影响（开盖后网络往往分几步恢复）
+        if satisfied && wasSatisfied == false {
+            lastPathCheck = Date()
+            checkSoon(after: 2)
+            return
+        }
+        // 当前是灰色（访问不到检测站点）：只要网络可用，收到任何网络通知都尽快重测，
+        // 例如代理软件刚启动，路径特征不变但已能上网；最多 15 秒一次
+        if satisfied && status == .unreachable {
+            guard Date().timeIntervalSince(lastPathCheck) > 15 else { return }
+            lastPathCheck = Date()
+            checkSoon(after: 1)
+            return
+        }
+        // 其他情况：网络特征真的变了才补测（切换 Wi-Fi、VPN 连上/断开等），最多 30 秒一次
+        guard last != signature, Date().timeIntervalSince(lastPathCheck) > 30 else { return }
         lastPathCheck = Date()
         checkSoon(after: 3)
     }
@@ -179,8 +202,8 @@ final class AppModel: ObservableObject {
         guard !isChecking else { return }
         timer?.invalidate()
         var interval = TimeInterval(settings.intervalMinutes * 60)
-        // 网络不通时最多 1 分钟后再试，恢复后尽快变回绿/红
-        if status == .unreachable { interval = min(interval, 60) }
+        // 网络不通时按设置的重试间隔再试，恢复后尽快变回绿/红
+        if status == .unreachable { interval = min(interval, TimeInterval(settings.retrySeconds)) }
         nextCheck = Date().addingTimeInterval(interval)
         let t = Timer(timeInterval: interval, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.checkNow() }

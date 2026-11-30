@@ -5,9 +5,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     private var statusController: StatusItemController?
     private let settingsWindow = SettingsWindowController()
+    /// 菜单栏 App 没有窗口时会被系统“打盹”（App Nap），定时器可能被推迟好几分钟；
+    /// 声明正在进行用户关心的后台工作，但不阻止 Mac 正常睡眠
+    private var activity: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .suddenTerminationDisabled],
+            reason: "定时检测出口 IP")
         Notifier.setup()
         statusController = StatusItemController(model: model) { [weak self] in self?.showSettings() }
         model.start()

@@ -17,6 +17,12 @@ final class Settings: ObservableObject {
         }
     }
 
+    /// 网络不通（灰色）时多久重试一次
+    static let retryOptions = [15, 30, 60, 120, 300]
+    @Published var retrySeconds: Int {
+        didSet { d.set(retrySeconds, forKey: "retrySeconds") }
+    }
+
     @Published var expectedV4: String {
         didSet { d.set(expectedV4, forKey: "expectedV4") }
     }
@@ -48,6 +54,8 @@ final class Settings: ObservableObject {
         mode = CheckMode(rawValue: d.string(forKey: "mode") ?? "") ?? .v4Only
         let iv = d.integer(forKey: "intervalMinutes")
         intervalMinutes = iv > 0 ? iv : 10
+        let rs = d.integer(forKey: "retrySeconds")
+        retrySeconds = Settings.retryOptions.contains(rs) ? rs : 60
         expectedV4 = d.string(forKey: "expectedV4") ?? ""
         expectedV6 = d.string(forKey: "expectedV6") ?? ""
         providerV4 = IPProvider.find(d.string(forKey: "providerV4") ?? "")?.id ?? IPProvider.defaultID
