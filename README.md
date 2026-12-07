@@ -4,7 +4,7 @@
 
 <p align="center">A tiny macOS menu bar app that checks your public IP and turns 🟢 when it's what you expect, 🔴 when it isn't.</p>
 
-<p align="center"><a href="README.zh-CN.md">中文说明</a></p>
+<p align="center"><a href="https://netconfirm.app/en/">Website</a> · <a href="https://netconfirm.app/download/NetConfirm.dmg">Download</a> · <a href="README.zh-CN.md">中文说明</a></p>
 
 ---
 
@@ -21,6 +21,7 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 - **Follows system proxy settings**, so you see the same IP a browser would.
 - Last-20 check history, click to copy IP, launch at login.
 - Native Swift/AppKit, no dependencies, ~1 MB.
+- **Optional team plan**: pair several Macs with a team to see them on one dashboard and get alerts (wrong IP, two devices sharing an IP, device offline) in Slack, Microsoft Teams, Discord, Telegram, PagerDuty, WeCom, Feishu, DingTalk, email and more. See [Team plan](#team-plan).
 
 > The UI is currently in Chinese.
 
@@ -28,7 +29,7 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 
 ### Download
 
-Grab `NetConfirm-x.y.z.dmg` from [Releases](../../releases), open it, and drag `NetConfirm` onto `Applications`. The app is signed with Developer ID and notarized by Apple, so it opens normally.
+[Download the latest DMG](https://netconfirm.app/download/NetConfirm.dmg) (or pick a version from [Releases](../../releases)), open it, and drag `NetConfirm` onto `Applications`. The app is signed with Developer ID and notarized by Apple, so it opens normally. Requires macOS 13 or later; universal binary for Apple silicon and Intel.
 
 ### Build from source
 
@@ -53,6 +54,22 @@ On first launch the settings window opens. Enter your expected IP (one per line)
 | 最近检测记录 | Last 20 checks |
 | 设置… (⌘,) | Settings: protocol, interval, lookup site, expected IPs, notifications, launch at login |
 
+## Team plan
+
+The app works fully on its own. The team plan is an optional hosted service at [app.netconfirm.app](https://app.netconfirm.app/) (free during the beta) that adds a shared dashboard, offline detection and alert channels.
+
+1. Sign up with your email at app.netconfirm.app and click **Add device** to get a pairing code.
+2. In the app, open **设置 → 团队版** (Settings → Team), enter the code and pair. One code pairs several Macs for 30 minutes.
+
+To pair many Macs from a script:
+
+```bash
+/Applications/NetConfirm.app/Contents/MacOS/NetConfirm --pair ABCD-EF23 --name "US · Store A"
+/Applications/NetConfirm.app/Contents/MacOS/NetConfirm --cloud-status
+```
+
+When paired, the app reports each check (exit IP, lookup site, result, time), sends a heartbeat every 5 minutes, and says when the Mac goes to sleep or the app quits, so those aren't reported as offline. The device token is kept in the Keychain. The client code for this is in `Sources/NetConfirm/Core/CloudSync.swift`; the hosted service itself is not part of this repository.
+
 ## Development
 
 ```bash
@@ -63,10 +80,12 @@ swift build
 swift scripts/make-icon.swift . && iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns   # regenerate icon
 ```
 
+To point the team sync at a local server while developing: `defaults write io.github.tianqild.netconfirm cloudBaseURL http://127.0.0.1:8787` (delete the key to go back).
+
 ```
 Sources/NetConfirm/
 ├── App/   App.swift (entry, main menu) · Notifier.swift
-├── Core/  AppModel (scheduling, history) · IPProvider (lookup sites) · IPChecker (fetch IP) · RuleMatcher (IP/CIDR) · Settings · Models
+├── Core/  AppModel (scheduling, history) · IPProvider (lookup sites) · IPChecker (fetch IP) · RuleMatcher (IP/CIDR) · Settings · Models · CloudSync (optional team sync)
 └── UI/    StatusItemController (menu bar) · SettingsView (SwiftUI)
 ```
 
@@ -76,15 +95,21 @@ Bump `VERSION`, then build on a Mac that has the Developer ID certificate. The s
 
 ```bash
 ./build.sh release
-git tag v1.2.0 && git push origin v1.2.0
-gh release create v1.2.0 build/NetConfirm-1.2.0.dmg build/NetConfirm-1.2.0.zip --title "NetConfirm v1.2.0" --notes-file .github/release-notes.md
+git tag v1.3.0 && git push origin v1.3.0
+gh release create v1.3.0 build/NetConfirm-1.3.0.dmg build/NetConfirm-1.3.0.zip --title "NetConfirm v1.3.0" --notes-file .github/release-notes.md
 ```
 
 Signing needs a Developer ID Application certificate; notarization needs credentials saved with `xcrun notarytool store-credentials` (default name `netconfirm-notary`). Without a certificate the script falls back to ad-hoc signing, and the build will be blocked on other Macs. GitHub Actions only builds and self-tests on every push; it doesn't publish releases.
 
 ## Privacy
 
-NetConfirm only sends a plain HTTPS request to the lookup site you chose (other sites are contacted only if you enable fallback or click "Test all sites"). Settings and history are stored locally in `~/Library/Preferences/io.github.tianqild.netconfirm.plist`. There are no analytics.
+Without the team plan, NetConfirm only sends a plain HTTPS request to the lookup site you chose (other sites are contacted only if you enable fallback or click "Test all sites"). Settings and history are stored locally in `~/Library/Preferences/io.github.tianqild.netconfirm.plist`. There are no analytics.
+
+With the team plan, the app also sends the data described in [Team plan](#team-plan) to app.netconfirm.app. See the [privacy notice](https://netconfirm.app/en/privacy).
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `swift build && .build/debug/NetConfirm --self-test` before sending a change. To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## License
 
