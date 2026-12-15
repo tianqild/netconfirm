@@ -2,13 +2,21 @@
 
 <h1 align="center">NetConfirm</h1>
 
-<p align="center">macOS 菜单栏小工具：自动检测本机出口 IP，符合预期显示 🟢，否则显示 🔴。</p>
+<p align="center"><b>macOS 菜单栏出口 IP 监控工具。</b><br>IP 变了、VPN 断了、代理掉了，图标立刻变红：出口 IP 符合预期显示 🟢，否则显示 🔴。</p>
 
 <p align="center"><a href="https://netconfirm.app/">官网</a> · <a href="https://netconfirm.app/download/NetConfirm.dmg">下载</a> · <a href="README.md">English</a></p>
 
 ---
 
 不想每天手动打开 [ip.sb](https://ip.sb) 确认网络、VPN 或代理是否正确？NetConfirm 在后台替你定时检查，结果直接显示为菜单栏上的彩色圆点。
+
+## 适合这些场景
+
+- **确认 VPN 有没有开**：一眼看出流量是走 VPN 还是本地宽带，VPN 断开时马上提醒。
+- **确认静态 IP 没有变**：住宅静态 IP、机房 IP、公司 IP 白名单是否还对得上。
+- **公网 IP 变化提醒**：IP 一变就通知你；用团队版还能推送到企业微信、飞书、钉钉、Slack、邮件等。
+- **跨境电商多店铺防关联**：确认每个店铺的电脑始终用自己的出口 IP，在平台判定关联之前发现“多个店铺用了同一个 IP”。
+- **代理分流（规则模式）**：检查某个网站实际看到的出口 IP，因为不同网站可能走不同线路。
 
 ## 功能
 

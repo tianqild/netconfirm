@@ -2,13 +2,21 @@
 
 <h1 align="center">NetConfirm</h1>
 
-<p align="center">A tiny macOS menu bar app that checks your public IP and turns 🟢 when it's what you expect, 🔴 when it isn't.</p>
+<p align="center"><b>Public IP monitor for the macOS menu bar.</b><br>Know the moment your VPN, proxy or static IP changes: 🟢 when your exit IP is what you expect, 🔴 when it isn't.</p>
 
 <p align="center"><a href="https://netconfirm.app/en/">Website</a> · <a href="https://netconfirm.app/download/NetConfirm.dmg">Download</a> · <a href="README.zh-CN.md">中文说明</a></p>
 
 ---
 
 Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right network, VPN, or proxy? NetConfirm does it for you in the background and shows the result as a colored dot in the menu bar.
+
+## Use cases
+
+- **Is my VPN on?** See at a glance whether traffic leaves through the VPN or your home connection, and get notified if the VPN drops.
+- **Has my static IP changed?** Make sure a residential or datacenter static IP, or a company IP allowlist, still matches.
+- **Get notified when your public IP changes**, on your Mac or (with the team plan) in Slack, Teams, Discord, Telegram, PagerDuty or email.
+- **Multi-store e-commerce**: check that each store's computer keeps its own exit IP, and catch two stores ending up on the same IP before a marketplace links the accounts.
+- **Split-tunnel proxies**: check the exit IP that a specific site sees, since rule-based proxies can route different sites differently.
 
 ## Features
 
