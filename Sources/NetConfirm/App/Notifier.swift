@@ -21,9 +21,9 @@ enum Notifier {
         guard available else { return }
         let content = UNMutableNotificationContent()
         let ok = record.status == .ok
-        content.title = ok ? "✅ 网络 IP 已恢复正常" : "⚠️ 网络 IP 不符合预期"
+        content.title = ok ? L("notify.recovered") : L("notify.bad")
         content.body = record.results.map { r in
-            "\(r.family.label)：\(r.ip ?? "—") \(r.statusText)"
+            "\(r.family.label): \(r.ip ?? "—") · \(r.statusText)"
         }.joined(separator: "\n")
         content.sound = ok ? nil : .default
         let req = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)

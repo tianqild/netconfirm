@@ -12,9 +12,9 @@ enum CheckMode: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .v4Only: return "仅 IPv4"
-        case .v6Only: return "仅 IPv6"
-        case .both: return "IPv4 + IPv6"
+        case .v4Only: return L("mode.v4Only")
+        case .v6Only: return L("mode.v6Only")
+        case .both: return L("mode.both")
         }
     }
 
@@ -37,9 +37,9 @@ struct FamilyResult: Codable, Equatable {
     var notConfigured: Bool = false
 
     var statusText: String {
-        if error != nil { return "无法访问检测站点" }
-        if notConfigured { return "未设置预期 IP" }
-        return matched ? "符合预期" : "不符合预期"
+        if error != nil { return L("status.unreachable") }
+        if notConfigured { return L("status.notConfigured") }
+        return matched ? L("status.ok") : L("status.bad")
     }
 }
 
@@ -91,7 +91,7 @@ extension CheckRecord {
         ]
         var ok = true
         for (i, c) in cases.enumerated() where CheckRecord(date: Date(), results: c.0).status != c.1 {
-            print("状态自检失败：case \(i)")
+            print("status self-test failed: case \(i)")
             ok = false
         }
         return ok

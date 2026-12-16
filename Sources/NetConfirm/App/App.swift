@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -8,18 +9,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 菜单栏 App 没有窗口时会被系统“打盹”（App Nap），定时器可能被推迟好几分钟；
     /// 声明正在进行用户关心的后台工作，但不阻止 Mac 正常睡眠
     private var activity: NSObjectProtocol?
+    private var languageSink: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMainMenu()
+        // 切换界面语言后，重建主菜单并刷新菜单栏提示
+        languageSink = Settings.shared.$language.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            self?.installMainMenu()
+            self?.statusController?.refreshIcon()
+        }
         activity = ProcessInfo.processInfo.beginActivity(
             options: [.userInitiatedAllowingIdleSystemSleep, .suddenTerminationDisabled],
-            reason: "定时检测出口 IP")
+            reason: L("activity.reason"))
         Notifier.setup()
         statusController = StatusItemController(model: model) { [weak self] in self?.showSettings() }
         model.start()
         CloudSync.shared.start()
         // 首次使用：还没设置预期 IP 时直接打开设置
-        if Settings.shared.needsSetup { showSettings() }
+        if Settings.shared.needsSetup || CommandLine.arguments.contains("--show-settings") { showSettings() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -37,21 +44,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appItem = NSMenuItem()
         let appMenu = NSMenu()
-        appMenu.addItem(withTitle: "关闭窗口", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
-        appMenu.addItem(withTitle: "退出 NetConfirm", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: L("mainmenu.closeWindow"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        appMenu.addItem(withTitle: L("mainmenu.quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         main.addItem(appItem)
 
         let editItem = NSMenuItem()
-        let edit = NSMenu(title: "编辑")
-        edit.addItem(withTitle: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
-        let redo = edit.addItem(withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "z")
+        let edit = NSMenu(title: L("mainmenu.edit"))
+        edit.addItem(withTitle: L("mainmenu.undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: L("mainmenu.redo"), action: Selector(("redo:")), keyEquivalent: "z")
         redo.keyEquivalentModifierMask = [.command, .shift]
         edit.addItem(.separator())
-        edit.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: L("mainmenu.cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: L("mainmenu.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: L("mainmenu.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: L("mainmenu.selectAll"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editItem.submenu = edit
         main.addItem(editItem)
 
@@ -66,8 +73,8 @@ enum NetConfirmMain {
         let args = CommandLine.arguments
 
         if args.contains("--self-test") {
-            let ok = RuleMatcher.selfTest() && CheckRecord.selfTest() && IPProvider.selfTest()
-            print(ok ? "自检通过" : "自检失败")
+            let ok = RuleMatcher.selfTest() && CheckRecord.selfTest() && IPProvider.selfTest() && L10n.selfTest()
+            print(ok ? "self-test passed" : "self-test FAILED")
             exit(ok ? 0 : 1)
         }
 
@@ -92,10 +99,10 @@ enum NetConfirmMain {
             Task { @MainActor in
                 await CloudSync.shared.pair(code: code, deviceName: name)
                 if let team = CloudSync.shared.teamName {
-                    print("已绑定到团队：\(team)。下次启动 NetConfirm 后开始上报。")
+                    print("Paired with team: \(team). Reporting starts the next time NetConfirm launches.")
                     exit(0)
                 }
-                print("绑定失败：\(CloudSync.shared.lastError ?? "未知错误")")
+                print("Pairing failed: \(CloudSync.shared.lastError ?? "unknown error")")
                 exit(1)
             }
             RunLoop.main.run()
@@ -104,7 +111,7 @@ enum NetConfirmMain {
         // 查看云端绑定状态：NetConfirm --cloud-status
         if args.contains("--cloud-status") {
             let c = CloudSync.shared
-            print(c.teamName.map { "已绑定：\($0)（\(c.baseURL.absoluteString)）" } ?? "未绑定团队")
+            print(c.teamName.map { "Paired: \($0) (\(c.baseURL.absoluteString))" } ?? "Not paired with a team")
             exit(0)
         }
 

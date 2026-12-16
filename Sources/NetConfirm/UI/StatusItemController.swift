@@ -7,23 +7,27 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let model: AppModel
     private let openSettings: () -> Void
 
-    private static let timeFormatter: DateFormatter = {
+    // 每次按当前界面语言创建，切换语言后立即生效
+    private static var timeFormatter: DateFormatter {
         let f = DateFormatter()
+        f.locale = L10n.locale
         f.dateFormat = "HH:mm:ss"
         return f
-    }()
+    }
 
-    private static let historyFormatter: DateFormatter = {
+    private static var historyFormatter: DateFormatter {
         let f = DateFormatter()
+        f.locale = L10n.locale
         f.dateFormat = "MM-dd HH:mm"
         return f
-    }()
+    }
 
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
+    private static var relativeFormatter: RelativeDateTimeFormatter {
         let f = RelativeDateTimeFormatter()
+        f.locale = L10n.locale
         f.unitsStyle = .short
         return f
-    }()
+    }
 
     init(model: AppModel, openSettings: @escaping () -> Void) {
         self.model = model
@@ -77,11 +81,11 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         let status = model.status
         button.image = Self.dot(Self.color(for: status), dimmed: model.isChecking, hollow: status == .unknown)
         var tip = "NetConfirm"
-        if status == .unreachable { tip += "\n网络不通：无法访问 IP 检测站点" }
+        if status == .unreachable { tip += "\n" + L("tip.unreachable") }
         if let l = model.latest {
             tip += "\n" + l.results.map { "\($0.family.label)：\($0.ip ?? "—") \($0.statusText)" }.joined(separator: "\n")
         }
-        if model.isChecking { tip += "\n正在检测…" }
+        if model.isChecking { tip += "\n" + L("menu.checking") }
         button.toolTip = tip
     }
 
@@ -93,7 +97,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         if let rec = model.latest {
             if rec.status == .unreachable {
                 let r = model.settings.retrySeconds
-                menu.addItem(info("⚠︎ 网络不通，\(r < 60 ? "\(r) 秒" : "\(r / 60) 分钟")内自动重试；网络恢复时会立即重测"))
+                menu.addItem(info(L("menu.unreachable", durationText(seconds: r))))
             }
             for r in rec.results {
                 let color = Self.color(for: r.status)
@@ -103,30 +107,30 @@ final class StatusItemController: NSObject, NSMenuDelegate {
                 mi.representedObject = r.ip
                 mi.image = Self.dot(color, diameter: 8, canvas: 12)
                 mi.isEnabled = r.ip != nil
-                mi.toolTip = r.ip == nil ? nil : "点击复制 IP"
+                mi.toolTip = r.ip == nil ? nil : L("menu.clickToCopy")
                 menu.addItem(mi)
                 if let err = r.error {
-                    menu.addItem(info("      原因：" + truncate(err, 70)))
+                    menu.addItem(info("      " + L("menu.reason", truncate(err, 70))))
                 }
             }
             let ago = Self.relativeFormatter.localizedString(for: rec.date, relativeTo: Date())
             let src = rec.results.compactMap(\.source).joined(separator: ", ")
-            var line = "上次检测：\(Self.timeFormatter.string(from: rec.date))（\(ago)）"
+            var line = L("menu.lastCheck", Self.timeFormatter.string(from: rec.date), ago)
             if !src.isEmpty { line += " · \(src)" }
             menu.addItem(info(line))
         } else {
-            menu.addItem(info("尚未检测"))
+            menu.addItem(info(L("menu.notChecked")))
         }
 
         if model.isChecking {
-            menu.addItem(info("正在检测…"))
+            menu.addItem(info(L("menu.checking")))
         } else if let next = model.nextCheck {
-            menu.addItem(info("下次检测：\(Self.timeFormatter.string(from: next))（每 \(model.settings.intervalMinutes) 分钟）"))
+            menu.addItem(info(L("menu.nextCheck", Self.timeFormatter.string(from: next), durationText(seconds: model.settings.intervalMinutes * 60))))
         }
 
         menu.addItem(.separator())
 
-        let check = NSMenuItem(title: "立即检测", action: #selector(checkNow), keyEquivalent: "r")
+        let check = NSMenuItem(title: L("menu.checkNow"), action: #selector(checkNow), keyEquivalent: "r")
         check.target = self
         check.isEnabled = !model.isChecking
         menu.addItem(check)
@@ -134,13 +138,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         // 首次使用：一键把当前 IP 设为预期
         for r in model.latest?.results ?? [] where r.notConfigured {
             guard let ip = r.ip else { continue }
-            let mi = NSMenuItem(title: "将 \(ip) 设为预期 \(r.family.label)", action: #selector(useAsExpected(_:)), keyEquivalent: "")
+            let mi = NSMenuItem(title: L("menu.useAsExpected", ip, r.family.label), action: #selector(useAsExpected(_:)), keyEquivalent: "")
             mi.target = self
             mi.representedObject = [r.family.rawValue, ip]
             menu.addItem(mi)
         }
 
-        let historyItem = NSMenuItem(title: "最近检测记录", action: nil, keyEquivalent: "")
+        let historyItem = NSMenuItem(title: L("menu.history"), action: nil, keyEquivalent: "")
         historyItem.submenu = buildHistoryMenu()
         menu.addItem(historyItem)
 
@@ -149,23 +153,23 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         // 团队版入口：已绑定时打开看板，未绑定时打开设置里的团队版介绍
         let cloud = CloudSync.shared
         if let team = cloud.teamName {
-            let mi = NSMenuItem(title: "打开团队看板（\(team)）", action: #selector(openDashboard), keyEquivalent: "")
+            let mi = NSMenuItem(title: L("menu.openDashboard", team), action: #selector(openDashboard), keyEquivalent: "")
             mi.target = self
             menu.addItem(mi)
             if let err = cloud.lastError {
-                menu.addItem(info("      云端同步失败：" + truncate(err, 60)))
+                menu.addItem(info("      " + L("menu.syncFailed", truncate(err, 60))))
             }
         } else {
-            let mi = NSMenuItem(title: "团队版：多台设备看板与告警…", action: #selector(showSettings), keyEquivalent: "")
+            let mi = NSMenuItem(title: L("menu.teamPlan"), action: #selector(showSettings), keyEquivalent: "")
             mi.target = self
             menu.addItem(mi)
         }
 
-        let settingsItem = NSMenuItem(title: "设置…", action: #selector(showSettings), keyEquivalent: ",")
+        let settingsItem = NSMenuItem(title: L("menu.settings"), action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
 
-        let quit = NSMenuItem(title: "退出 NetConfirm", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L("mainmenu.quit"), action: #selector(quit), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
     }
@@ -175,13 +179,13 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         sub.autoenablesItems = false
         let records = model.history.prefix(20)
         if records.isEmpty {
-            sub.addItem(info("暂无记录"))
+            sub.addItem(info(L("menu.noHistory")))
             return sub
         }
         for rec in records {
             let parts = rec.results.map { r -> String in
                 switch r.status {
-                case .unreachable: return "\(r.family.label) 网络不通"
+                case .unreachable: return L("menu.historyUnreachable", r.family.label)
                 default: return "\(r.family.label) \(r.ip ?? "—") \(r.matched ? "✓" : "✗")"
                 }
             }

@@ -171,7 +171,7 @@ final class CloudSync: ObservableObject {
 
     private func handle(_ error: Error) {
         if case CloudError.http(401, _) = error {
-            forgetPairing(message: "这台 Mac 已从团队中移除，请重新绑定")
+            forgetPairing(message: L("cloud.removed"))
             return
         }
         lastError = describe(error)
@@ -189,9 +189,9 @@ final class CloudSync: ObservableObject {
             switch self {
             case .http(_, let code):
                 switch code {
-                case "invalid_code": return "配对码无效或已过期，请在看板重新生成"
-                case "device_limit": return "团队设备数已达上限"
-                default: return "云端返回错误：\(code)"
+                case "invalid_code": return L("cloud.invalidCode")
+                case "device_limit": return L("cloud.deviceLimit")
+                default: return L("cloud.serverError", code)
                 }
             }
         }
@@ -200,7 +200,7 @@ final class CloudSync: ObservableObject {
 
     private func describe(_ error: Error) -> String {
         if let e = error as? CloudError { return e.localizedDescription }
-        return "无法连接云端：\(error.localizedDescription)"
+        return L("cloud.cannotConnect", error.localizedDescription)
     }
 
     private func call<B: Encodable, R: Decodable>(_ method: String, _ path: String, body: B, auth: Bool = true, timeout: TimeInterval = 15) async throws -> R {
@@ -251,7 +251,12 @@ struct ReportCheck: Codable {
 
 /// 设备令牌存在钥匙串里，不放在偏好设置文件中
 enum Keychain {
+    #if DEBUG
+    // 调试构建用单独的条目，不读正式版的配对凭据（也不会触发钥匙串授权弹窗）
+    private static let service = "io.github.tianqild.netconfirm.cloud.debug"
+    #else
     private static let service = "io.github.tianqild.netconfirm.cloud"
+    #endif
     private static let account = "device-token"
 
     private static var base: [String: Any] {

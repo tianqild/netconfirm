@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- Interface in 9 languages: English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German, Portuguese (Brazil) and Spanish. Follows the system language by default; change it in Settings → Other → Language, effective immediately
+- `--self-test` also checks that every interface string exists in all languages
+
 ## 1.3.0
 
 - Optional team plan: pair a Mac with a team at app.netconfirm.app (Settings → Team, or `--pair` on the command line) to get a shared dashboard, offline detection and alerts in Slack, Microsoft Teams, Discord, Telegram, PagerDuty, WeCom, Feishu, DingTalk, email and more

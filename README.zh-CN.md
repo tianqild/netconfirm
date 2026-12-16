@@ -28,6 +28,7 @@
 - **走系统代理设置**，与浏览器访问 ip.sb 看到的结果一致。
 - **通知不打扰**：只在变红、以及从红恢复为绿时通知。
 - 最近 20 条记录、点击复制 IP、开机自启。
+- **支持 9 种界面语言**：简体中文、繁體中文、English、日本語、한국어、Français、Deutsch、Português、Español，默认跟随系统，可在“设置 → 其他 → 语言”里切换。
 - 原生 Swift/AppKit，无第三方依赖，约 1 MB。
 - **可选的团队版**：把多台 Mac 绑定到同一个团队，在网页看板集中查看；IP 不对、多台设备共用 IP、设备离线时推送到企业微信、飞书、钉钉、Slack、Discord、Telegram、邮件等。见[团队版](#团队版)。
 
@@ -109,6 +110,8 @@ gh release create v1.3.0 build/NetConfirm-1.3.0.dmg build/NetConfirm-1.3.0.zip -
 ## 参与贡献
 
 欢迎提 Issue 和 Pull Request。提交修改前请先运行 `swift build && .build/debug/NetConfirm --self-test`。发现安全问题请看 [SECURITY.md](SECURITY.md)。
+
+也欢迎改进翻译：所有界面文案都在 [`Sources/NetConfirm/App/Strings.swift`](Sources/NetConfirm/App/Strings.swift)，每条一行，包含 9 种语言。
 
 ## 许可证
 

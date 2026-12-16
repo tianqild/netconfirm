@@ -31,7 +31,7 @@ Tired of opening [ip.sb](https://ip.sb) every day to confirm you're on the right
 - Native Swift/AppKit, no dependencies, ~1 MB.
 - **Optional team plan**: pair several Macs with a team to see them on one dashboard and get alerts (wrong IP, two devices sharing an IP, device offline) in Slack, Microsoft Teams, Discord, Telegram, PagerDuty, WeCom, Feishu, DingTalk, email and more. See [Team plan](#team-plan).
 
-> The UI is currently in Chinese.
+- **Available in 9 languages**: English, 简体中文, 繁體中文, 日本語, 한국어, Français, Deutsch, Português and Español. It follows your system language; change it in Settings → Other → Language.
 
 ## Install
 
@@ -118,6 +118,8 @@ With the team plan, the app also sends the data described in [Team plan](#team-p
 ## Contributing
 
 Issues and pull requests are welcome. Please run `swift build && .build/debug/NetConfirm --self-test` before sending a change. To report a security problem, see [SECURITY.md](SECURITY.md).
+
+Translation fixes are welcome too: all interface text is in [`Sources/NetConfirm/App/Strings.swift`](Sources/NetConfirm/App/Strings.swift), one line per string with all 9 languages.
 
 ## License
 

@@ -93,7 +93,7 @@ enum RuleMatcher {
         ]
         var ok = true
         for (i, c) in cases.enumerated() where c.0 != c.1 {
-            print("自检失败：case \(i)")
+            print("rule self-test failed: case \(i)")
             ok = false
         }
         return ok

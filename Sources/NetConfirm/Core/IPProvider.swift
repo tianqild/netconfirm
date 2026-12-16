@@ -36,13 +36,13 @@ struct IPProvider: Identifiable, Hashable {
     static let defaultID = "ipsb"
 
     static let all: [IPProvider] = [
-        IPProvider(id: "ipsb", name: "ip.sb", note: "默认",
+        IPProvider(id: "ipsb", name: "ip.sb", note: "provider.default",
                    v4: URL(string: "https://api-ipv4.ip.sb/ip"),
                    v6: URL(string: "https://api-ipv6.ip.sb/ip")),
-        IPProvider(id: "ipify", name: "ipify.org", note: "开源，老牌",
+        IPProvider(id: "ipify", name: "ipify.org", note: "provider.ipify",
                    v4: URL(string: "https://api.ipify.org"),
                    v6: URL(string: "https://api6.ipify.org")),
-        IPProvider(id: "icanhazip", name: "icanhazip.com", note: "Cloudflare 运营",
+        IPProvider(id: "icanhazip", name: "icanhazip.com", note: "provider.icanhazip",
                    v4: URL(string: "https://ipv4.icanhazip.com"),
                    v6: URL(string: "https://ipv6.icanhazip.com")),
         IPProvider(id: "cloudflare", name: "Cloudflare", note: "1.1.1.1 trace",
@@ -55,14 +55,15 @@ struct IPProvider: Identifiable, Hashable {
         IPProvider(id: "identme", name: "ident.me", note: "",
                    v4: URL(string: "https://v4.ident.me"),
                    v6: URL(string: "https://v6.ident.me")),
-        IPProvider(id: "dnspod", name: "DNSPod", note: "腾讯云，国内站点",
+        IPProvider(id: "dnspod", name: "DNSPod", note: "provider.dnspod",
                    v4: URL(string: "https://ipv4.ddnspod.com"),
                    v6: URL(string: "https://ipv6.ddnspod.com")),
     ]
 
     static func find(_ id: String) -> IPProvider? { all.first { $0.id == id } }
 
-    var label: String { note.isEmpty ? name : "\(name)（\(note)）" }
+    /// note 是文案表的 key；不在表里的（如 "1.1.1.1 trace"）原样显示
+    var label: String { note.isEmpty ? name : "\(name) (\(L(note)))" }
 }
 
 extension IPProvider {
@@ -72,7 +73,7 @@ extension IPProvider {
         let cf = find("cloudflare")!
         ok = ok && cf.extractIP(from: "fl=1\nh=1.1.1.1\nip=203.0.113.9\nts=1\n") == "203.0.113.9"
         ok = ok && find("ipsb")!.extractIP(from: " 2001:db8::1\n") == "2001:db8::1"
-        if !ok { print("站点自检失败") }
+        if !ok { print("provider self-test failed") }
         return ok
     }
 }

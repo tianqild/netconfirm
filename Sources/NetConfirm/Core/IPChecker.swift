@@ -24,22 +24,22 @@ enum IPChecker {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
 
-        var lastError = "未知错误"
+        var lastError = L("check.unknownError")
         for ep in providers {
             guard let url = ep.url(for: family) else {
-                lastError = "\(ep.name) 不支持 \(family.label)"
+                lastError = L("check.unsupported", ep.name, family.label)
                 continue
             }
             do {
                 let (data, resp) = try await session.data(from: url)
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? -1
                 guard code == 200 else {
-                    lastError = "\(ep.name) 返回 HTTP \(code)"
+                    lastError = L("check.http", ep.name, String(code))
                     continue
                 }
                 let text = ep.extractIP(from: String(decoding: data, as: UTF8.self))
                 guard let parsed = IPUtil.parse(text), parsed.family == family else {
-                    lastError = "\(ep.name) 返回内容不是 \(family.label) 地址"
+                    lastError = L("check.notAddress", ep.name, family.label)
                     continue
                 }
                 return (text, ep.name)
@@ -61,7 +61,7 @@ enum SiteTester {
         let seconds: Double
         var id: String { provider.id + family.rawValue }
         var description: String {
-            "\(family.label) \(provider.name): " + (ip ?? "失败 \(error ?? "")") + String(format: " (%.1fs)", seconds)
+            "\(family.label) \(provider.name): " + (ip ?? "failed \(error ?? "")") + String(format: " (%.1fs)", seconds)
         }
     }
 

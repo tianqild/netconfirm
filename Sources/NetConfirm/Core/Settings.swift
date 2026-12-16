@@ -46,6 +46,11 @@ final class Settings: ObservableObject {
         didSet { d.set(useFallback, forKey: "useFallback") }
     }
 
+    /// 界面语言："system" 跟随系统，或 AppLanguage 的 rawValue
+    @Published var language: String {
+        didSet { d.set(language, forKey: "language") }
+    }
+
     @Published var notifyOnChange: Bool {
         didSet { d.set(notifyOnChange, forKey: "notifyOnChange") }
     }
@@ -61,6 +66,7 @@ final class Settings: ObservableObject {
         providerV4 = IPProvider.find(d.string(forKey: "providerV4") ?? "")?.id ?? IPProvider.defaultID
         providerV6 = IPProvider.find(d.string(forKey: "providerV6") ?? "")?.id ?? IPProvider.defaultID
         useFallback = d.object(forKey: "useFallback") as? Bool ?? false
+        language = d.string(forKey: "language") ?? "system"
         notifyOnChange = d.object(forKey: "notifyOnChange") as? Bool ?? true
     }
 
