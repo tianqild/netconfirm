@@ -53,14 +53,15 @@ Apps you build yourself are signed locally and run fine on your own Mac.
 
 ## Usage
 
-On first launch the settings window opens. Enter your expected IP (one per line), or click **添加为预期** ("add as expected") to use the address that was just detected. The dot turns green within a couple of seconds.
+On first launch the settings window opens. Enter your expected IP (one per line), or click **Add as Expected** to use the address that was just detected. The dot turns green within a couple of seconds.
 
 | Menu item | What it does |
 |---|---|
 | IPv4 / IPv6 line | Current IP and status; click to copy |
-| 立即检测 (⌘R) | Check now |
-| 最近检测记录 | Last 20 checks |
-| 设置… (⌘,) | Settings: protocol, interval, lookup site, expected IPs, notifications, launch at login |
+| Set … as Expected | Shown before you've set an expected IP; uses the current IP |
+| Check Now (⌘R) | Check right away |
+| Recent Checks | Last 20 checks |
+| Settings… (⌘,) | Settings: protocol, interval, lookup site, expected IPs, notifications, launch at login |
 
 ## Team plan
 
