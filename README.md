@@ -67,7 +67,7 @@ On first launch the settings window opens. Enter your expected IP (one per line)
 The app works fully on its own. The team plan is an optional hosted service at [app.netconfirm.app](https://app.netconfirm.app/) (free during the beta) that adds a shared dashboard, offline detection and alert channels.
 
 1. Sign up with your email at app.netconfirm.app and click **Add device** to get a pairing code.
-2. In the app, open **设置 → 团队版** (Settings → Team), enter the code and pair. One code pairs several Macs for 30 minutes.
+2. In the app, open **Settings → Team Plan (Cloud)**, enter the code and pair. One code pairs several Macs for 30 minutes.
 
 To pair many Macs from a script:
 
